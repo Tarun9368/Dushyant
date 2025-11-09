@@ -1,0 +1,134 @@
+property:
+  name: black-oak
+
+dates: &dates
+  test_start_date: "2025-06-01 00:00:00"
+  test_end_date: "2025-06-30 00:00:00"
+  train_start_date: "2024-05-30 00:00:00"
+  train_end_date: "2025-05-30 00:00:00"
+
+file_paths: &file_paths
+  property_adt_path: processed_data/property_adt.csv
+  player_list_path: processed_data/player_list.json
+  pii_features_path: processed_data/pii_features.csv
+  train_path: processed_data/train_daily_features.csv
+  test_path: processed_data/test_daily_features.csv
+
+pipeline:
+  - ingestion
+  - preparation
+  - feature_engineering
+  - training
+  - tiering
+  # - outputs
+
+ingestion:
+  source_type: csv
+  path: "data/black_oak/subset_black_oak.csv"
+  params:
+    sep: ","
+  # source_type: s3
+  # path: "s3://"
+  # params:
+  #   sep: ","
+
+preparation:
+  aliases:
+    player_id: "player_id"
+    StartTime: "starttime"
+    EndTime: "EndTime"
+    TimePlayed: "time_played"
+    actual_adt: "act_adt"
+    CashIn : "coin_in"
+    CashOut : "coin_out"
+    Jackpot : "jackpot"
+    Win : "win"
+    TWin: "theo_win"
+    PtsEarned: "points_earned"
+    promoplay: "credits_used"
+    StatType: "stat_type"
+    GamingDate: "gamingdate"
+    Country1_ID: "country"
+    state1: "state"
+    city1: "city"
+    zip1: "zip"
+    label: "label"
+
+  required_columns: ['player_id', 'starttime', 'time_played', 'coin_in', 'coin_out', 'jackpot', 'win', 
+                    'theo_win', 'stat_type', 'credits_used', 'points_earned', 'gamingdate', 'country',
+                    'state', 'city', 'zip', 'gender', 'label']
+
+feature_engineering:
+  - func: finding_train_adt
+    params: 
+      <<: *dates
+      <<: *file_paths
+      adt_range: [0,100,500,1000000]
+      property_adt_months: [6,12,18]
+      
+  - func: create_pii_features
+    params: 
+      <<: *file_paths
+      categorical_cols: ['player_id', 'state', 'city', 'zip', 'gender', 'label']
+      
+  - func: daily_features
+    params:
+      <<: *dates
+      <<: *file_paths
+      
+training:
+  - func: run_parallel_training
+    params:
+      <<: *dates
+      <<: *file_paths
+      iterations : 5 
+      learning_rate: 0.01
+      loss_function: 'RMSE'
+      categorical_cols: ['label','city','state','gender','zip']
+      numerical_cols: ['coin_in', 'coin_out', 'num_sessions', 'credits_used', 'points_earned', 'avg_session_duration', 'time_played', 'win', 'jackpot', 'theo_win', 'avg_bet', 'avg_bet_time', 'reinvestment', 'hold', 'theo_win_ratio', 'min_playdays', 'theo_win_time', 'total_theo_win', 'total_coin_in', 'total_win', 'total_plays', 'total_time_played', 'total_credits_used', 'coin_in_std', 'theo_win_std', 'max_theo_win', 'avg_theo_win_per_month', 'avg_theo_win_to_time_played', 'avg_theo_win_to_credits_used', 'max_theo_ratio', 'total_theo_win_diff', 'total_coin_in_diff', 'plays_diff', 'plays_per_day', 'bad_row']
+      group_info: 
+       - 0: 
+          - prediction_factor: 1
+          - model: null
+       - 1:
+          - prediction_factor: 1
+          - model: null
+       - 2:
+          - prediction_factor: 1
+          - model: null
+       - 3:
+          - prediction_factor: 1  
+          - model: null
+       - 4:
+          - prediction_factor: 1
+          - model: null
+       - 5:
+          - prediction_factor: 1
+          - model: null
+       - 6:
+          - prediction_factor: 1
+          - model: null
+
+tiering:
+  - segments:
+        - [2500, 9999999, 1]
+        - [2000, 2499, 2]
+        - [1500, 1999, 3]
+        - [1000, 1499, 4]
+        - [750, 999, 5]
+        - [500, 749, 6]
+        - [400, 499, 7]
+        - [300, 399, 8]
+        - [250, 299, 9]
+        - [200, 249, 10]
+        - [150, 199, 11]
+        - [100, 149, 12]
+        - [75, 99, 13]
+        - [50, 74, 14]
+        - [30, 49, 15]
+        - [15, 29, 16]
+        - [-100000, 14, 17] 
+
+# outputs:
+#   format: parquet
+#   path: "outputs/property_A/"

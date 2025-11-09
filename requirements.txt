@@ -1,0 +1,31 @@
+# Core dependencies
+boto3==1.35.36
+botocore==1.35.36
+pandas==2.2.2
+numpy==1.26.4
+s3fs==2025.10.0
+
+# ORM and database driver
+SQLAlchemy==2.0.34
+psycopg2-binary==2.9.9    # For PostgreSQL connection
+
+# Data validation
+pydantic==2.9.2
+
+# optional: config parsers
+pyyaml
+
+
+# Optional utility libraries
+python-dotenv==1.0.1      # For local testing (loads .env)
+
+
+# src runtime dependencies
+# numpy>=1.26.0
+
+# dev tools (can also go into setup.cfg [options.extras_require])
+# pytest
+# black
+# mypy
+# flake8
+# isort
